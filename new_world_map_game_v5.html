@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новая карта мира 5.0</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#172630;--line:#344955;--text:#edf4f7;--muted:#a9bac5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1280px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:clamp(20px,4vw,27px);margin:0}h2{font-size:16px;margin:0 0 7px}.muted,small{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}.mapbox,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.maphead{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#map{display:block;width:100%;height:auto;background:#b9d6d7;touch-action:pan-y}.land{stroke:#e8eee8;stroke-width:.7;vector-effect:non-scaling-stroke;cursor:pointer}.land.sel{stroke:#fff;stroke-width:2.5}
+.city{fill:#1b3035;stroke:#fff;stroke-width:1;vector-effect:non-scaling-stroke}.city.cap{fill:#c84239;stroke-width:1.5}
+.panel{padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}.box{border-top:1px solid var(--line);padding-top:9px}
+input,select,button{width:100%;min-height:42px;padding:9px;border-radius:9px;border:1px solid var(--line);background:#101a22;color:var(--text);font:inherit}button{background:#263b47;cursor:pointer}button.primary{background:#24675f}button.warn{background:#573b30}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:7px}label{display:block;color:var(--muted);font-size:13px;margin:5px 0 4px}.info{background:#101a22;border:1px solid var(--line);padding:10px;border-radius:9px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.list{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:9px}.list button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;background:transparent;min-height:34px;padding:7px 9px;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;max-height:110px;overflow:auto}.chip{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;background:#101a22;border-radius:18px;padding:5px 7px}.dot{width:9px;height:9px;border-radius:50%}.status{font-size:13px;color:#a8e5d7;min-height:18px}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.panel{order:2}}
+</style></head><body><main>
+<header><div><h1>🌍 Новая карта мира 5.0</h1><div class="muted">Политическая карта с городами и столицами · кэширование для офлайн-открытия</div></div><div id="load" class="muted">Подготовка…</div></header>
+<div class="layout"><section class="mapbox"><div class="maphead"><b>Политическая карта мира</b><small>Нажми на страну · используй кнопки масштаба</small></div>
+<div class="maphead"><button id="zoomOut" style="width:auto">−</button><button id="zoomIn" style="width:auto">+</button><button id="zoomReset" style="width:auto">Весь мир</button><label style="display:flex;align-items:center;gap:6px;margin:0"><input id="showCities" type="checkbox" checked style="width:18px;min-height:18px">Города</label></div>
+<svg id="map" viewBox="0 0 960 520" aria-label="Политическая карта мира"><g id="world"></g></svg></section>
+<aside class="panel">
+<section><h2>Выбранная страна</h2><div class="info" id="selection">Загрузка данных…</div></section>
+<section class="box"><h2>Все страны и территории</h2><input id="countrySearch" placeholder="Поиск страны"><div class="list" id="countryList"></div></section>
+<section class="box"><h2>Передать страну</h2><label for="owner">Кому передать</label><select id="owner"></select><button id="transfer" class="primary" style="margin-top:6px">Передать выбранную страну</button></section>
+<section class="box"><h2>Создать государство</h2><label for="newName">Название</label><input id="newName" maxlength="40" placeholder="Название государства"><div class="row"><input id="newColor" type="color" value="#d88b54" style="padding:4px"><button id="create" class="primary">Создать</button></div></section>
+<section class="box"><h2>Города и столицы</h2><input id="citySearch" placeholder="Поиск города"><div class="muted" id="cityCount" style="font-size:12px;margin:5px 0">Загрузка городов…</div><div class="list" id="cityList"></div><small>Открытый набор Natural Earth: национальные и региональные столицы, крупные города и населённые пункты. Не полный список всех городов.</small></section>
+<section class="box"><h2>Назначить столицу сценария</h2><button id="setCapital">Назначить выбранный город столицей выбранного государства</button><div class="muted" id="capitalInfo" style="font-size:12px;margin-top:5px">Выбери страну и город.</div></section>
+<section class="box"><h2>Статистика</h2><label for="statsState">Государство</label><select id="statsState"></select><div id="stats" class="info"></div></section>
+<section class="box"><h2>Сценарий</h2><div class="row"><button id="undo">↶ Отменить</button><button id="reset" class="warn">Сбросить</button><button id="save">Скачать</button><button id="importBtn">Загрузить</button><input id="file" type="file" accept=".json" hidden></div></section>
+<section class="box"><h2>Государства</h2><div id="legend" class="legend"></div></section>
+<div id="status" class="status" aria-live="polite"></div>
+<small>Данные Natural Earth — public domain. Первый запуск требует интернет; после загрузки карта и города сохраняются в памяти браузера (IndexedDB) для последующих открытий.</small>
+</aside></div></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), svg=$('map'), world=$('world'), NS='http://www.w3.org/2000/svg';
+const URLS={countries:'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_110m_admin_0_countries.geojson',cities:'https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_populated_places_simple.geojson'};
+let countries=[],cities=[],states={},owners={},selected=null,selectedCity=null,history=[],scale=1,tx=0,ty=0;
+const colors=['#4f91a6','#c27d5c','#7f9d65','#8b79ad','#c3a34d','#548b83','#b56d88','#7c8794','#9a8b62','#6f9d9a'];
+function msg(t){$('status').textContent=t}
+function db(){return new Promise((resolve,reject)=>{let r=indexedDB.open('world-map-cache-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function cacheGet(k){try{let d=await db();return await new Promise((res,rej)=>{let r=d.transaction('data').objectStore('data').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch{return null}}
+async function cachePut(k,v){try{let d=await db();await new Promise((res,rej)=>{let r=d.transaction('data','readwrite').objectStore('data').put(v,k);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}catch{}}
+async function getData(k,url){let c=await cacheGet(k);if(c)return {data:c,cached:true};let r=await fetch(url,{mode:'cors'});if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json();await cachePut(k,d);return {data:d,cached:false}}
+function nameOf(f){let p=f.properties||{};return p.ADMIN||p.NAME_EN||p.NAME||p.NAME_LONG||'Территория'}
+function sovereignty(f){let p=f.properties||{};return p.SOVEREIGNT||p.ADMIN||nameOf(f)}
+function project(pt){return [(+pt[0]+180)/360*960,(90-(+pt[1]))/180*520]}
+function ringPath(r){return r.map((p,i)=>{let q=project(p);return (i?'L':'M')+q[0].toFixed(1)+','+q[1].toFixed(1)}).join('')+'Z'}
+function geometryPath(g){if(!g)return '';let out='';function polygon(poly){for(let r of poly)out+=ringPath(r)}if(g.type==='Polygon')polygon(g.coordinates);else if(g.type==='MultiPolygon')g.coordinates.forEach(polygon);return out}
+function color(c){return states[owners[c.key]]?.color||'#8a999b'}
+function setTransform(){world.setAttribute('transform',`translate(${tx} ${ty}) scale(${scale})`)}
+function render(){world.innerHTML='';for(let c of countries){let p=document.createElementNS(NS,'path');p.setAttribute('d',geometryPath(c.feature.geometry));p.setAttribute('fill',color(c));p.setAttribute('class','land'+(selected?.key===c.key?' sel':''));p.addEventListener('click',()=>select(c));let t=document.createElementNS(NS,'title');t.textContent=c.name;p.append(t);world.append(p)}
+if($('showCities').checked){for(let c of cities){if(c.rank>3&&!c.capital)continue;let [x,y]=project([c.lon,c.lat]),dot=document.createElementNS(NS,'circle');dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r',c.capital?2.8:1.5);dot.setAttribute('class','city'+(c.capital?' cap':''));dot.addEventListener('click',e=>{e.stopPropagation();selectedCity=c;$('capitalInfo').textContent=`Выбран город: ${c.name} (${c.country})`;msg('Город выбран.')});world.append(dot)}}
+setTransform()}
+function select(c){selected=c;$('selection').innerHTML=`<b>${c.name}</b><br>Владелец: ${states[owners[c.key]]?.name||'не назначен'}<br>Столица по источнику: ${c.capital||'нет данных'}<br>Код: ${c.code}`;render()}
+function options(){for(let id of ['owner','statsState']){let el=$(id),old=el.value;el.innerHTML='';Object.entries(states).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ru')).forEach(([k,v])=>{let o=document.createElement('option');o.value=k;o.textContent=v.name;el.append(o)});if(states[old])el.value=old}let l=$('legend');l.innerHTML='';Object.values(states).forEach(s=>{let x=document.createElement('span');x.className='chip';x.innerHTML=`<i class="dot" style="background:${s.color}"></i>`;x.append(document.createTextNode(s.name));l.append(x)});stats()}
+function stats(){let id=$('statsState').value,s=states[id];if(!s){$('stats').textContent='Нет данных';return}let cs=countries.filter(c=>owners[c.key]===id),km=cs.reduce((n,c)=>n+Math.abs(geoArea(c.feature.geometry))*6371.0088**2,0);$('stats').innerHTML=`<b>${s.name}</b><br>Стран и территорий: ${cs.length}<br>Примерная площадь: ${Math.round(km).toLocaleString('ru-RU')} км²<br>Столица сценария: ${s.capital||'не назначена'}`}
+function geoArea(g){let total=0;function ringArea(r){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++){let p=r[i],q=r[j];a+=(q[0]-p[0])*(2+Math.sin(p[1]*Math.PI/180)+Math.sin(q[1]*Math.PI/180))}return a/2}function poly(p){if(!p.length)return;total+=Math.abs(ringArea(p[0]));for(let i=1;i<p.length;i++)total-=Math.abs(ringArea(p[i]))}if(g.type==='Polygon')poly(g.coordinates);else if(g.type==='MultiPolygon')g.coordinates.forEach(poly);return total}
+function lists(){let q=$('countrySearch').value.toLowerCase(),el=$('countryList');el.innerHTML='';countries.filter(c=>c.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,250).forEach(c=>{let b=document.createElement('button');b.textContent=c.name;b.onclick=()=>select(c);el.append(b)});let cq=$('citySearch').value.toLowerCase(),cl=$('cityList');cl.innerHTML='';let found=cities.filter(c=>(c.name+' '+c.country).toLowerCase().includes(cq)).sort((a,b)=>(b.capital-a.capital)||a.name.localeCompare(b.name));$('cityCount').textContent=`В базе ${cities.length.toLocaleString('ru-RU')} городов и населённых пунктов`;found.slice(0,130).forEach(c=>{let b=document.createElement('button');b.textContent=(c.capital?'★ ':'')+c.name+' — '+c.country;b.onclick=()=>{selectedCity=c;$('capitalInfo').textContent=`Выбран: ${c.name} — ${c.country}`};cl.append(b)})}
+function snap(){history.push(JSON.stringify({owners,states}));if(history.length>40)history.shift()}
+$('countrySearch').oninput=lists;$('citySearch').oninput=lists;$('statsState').onchange=stats;$('showCities').onchange=render;
+$('transfer').onclick=()=>{if(!selected){msg('Выбери страну на карте или в списке.');return}snap();owners[selected.key]=$('owner').value;select(selected);options();msg('Владение изменено.')};
+$('create').onclick=()=>{let n=$('newName').value.trim();if(!n){msg('Введи название.');return}snap();let id='custom-'+Date.now();states[id]={name:n,color:$('newColor').value,capital:null};options();$('owner').value=id;$('newName').value='';msg('Государство создано. Передай ему территории.')};
+$('setCapital').onclick=()=>{if(!selectedCity){msg('Сначала выбери город.');return}let id=$('owner').value;if(!id){msg('Выбери государство в списке передачи.');return}snap();states[id].capital=selectedCity.name;options();$('statsState').value=id;stats();$('capitalInfo').textContent=`Столица ${states[id].name}: ${selectedCity.name}`;msg('Столица назначена.')};
+$('undo').onclick=()=>{let x=history.pop();if(!x)return;let d=JSON.parse(x);owners=d.owners;states=d.states;options();render();msg('Действие отменено.')};
+$('reset').onclick=()=>{if(confirm('Сбросить сценарий?'))location.reload()};
+$('save').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({states,owners})],{type:'application/json'}));a.href=u;a.download='world-scenario.json';a.click();URL.revokeObjectURL(u)};
+$('importBtn').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!d.states||!d.owners)throw 0;snap();states=d.states;owners=d.owners;options();render();msg('Сценарий загружен.')}catch{msg('Не удалось загрузить файл.')}e.target.value=''};
+$('zoomIn').onclick=()=>{scale=Math.min(8,scale*1.35);setTransform()};$('zoomOut').onclick=()=>{scale=Math.max(1,scale/1.35);if(scale===1)tx=ty=0;setTransform()};$('zoomReset').onclick=()=>{scale=1;tx=ty=0;setTransform()};
+let drag=null;svg.addEventListener('pointerdown',e=>{if(scale>1){drag=[e.clientX,e.clientY,tx,ty];svg.setPointerCapture(e.pointerId)}});svg.addEventListener('pointermove',e=>{if(!drag)return;let r=svg.getBoundingClientRect();tx=drag[2]+(e.clientX-drag[0])*960/r.width;ty=drag[3]+(e.clientY-drag[1])*520/r.height;setTransform()});svg.addEventListener('pointerup',()=>drag=null);svg.addEventListener('pointercancel',()=>drag=null);
+async function start(){
+ try{
+  $('load').textContent='Проверяю сохранённую карту…';
+  let c=await getData('countries',URLS.countries);let fc=c.data.features||[];
+  countries=fc.filter(f=>f.geometry).map((f,i)=>{let p=f.properties||{},name=nameOf(f),so=sovereignty(f),id='state-'+so.toLowerCase().replace(/[^a-z0-9а-я]+/gi,'-'),key='country-'+i;if(!states[id])states[id]={name:so,color:colors[Object.keys(states).length%colors.length],capital:null};owners[key]=id;return {key,name,code:p.ADM0_A3||p.ISO_A3||'',capital:p.LABELRANK?null:null,feature:f}});
+  options();render();lists();$('selection').textContent=`Карта загружена: ${countries.length} стран и территорий.`;
+  $('load').textContent=c.cached?'Карта взята из кэша':'Карта загружена и сохранена';
+  let p=await getData('cities',URLS.cities);cities=(p.data.features||[]).map((f,i)=>{let x=f.geometry?.coordinates||[],a=f.properties||{},cl=String(a.FEATURECLA||a.featurecla||'').toLowerCase();return {id:i,name:a.NAME||a.name||'Город',country:a.ADM0NAME||a.SOV0NAME||a.ADMIN||'',lon:+x[0],lat:+x[1],capital:cl.includes('admin-0 capital')||String(a.ADM0CAP)==='1',rank:+(a.SCALERANK??a.scalerank??99)}}).filter(x=>Number.isFinite(x.lon)&&Number.isFinite(x.lat));
+  lists();render();$('load').textContent=`Готово · ${countries.length} территорий · ${cities.length} городов${p.cached?' · из кэша':''}`;msg('Карта готова. Следующие открытия смогут использовать сохранённые данные без повторной загрузки.');
+ }catch(e){$('load').textContent='Не удалось загрузить данные';$('selection').textContent='Источник карты не ответил. Нужен первый запуск с интернетом в Safari/Chrome.';msg('Не получилось получить данные. Открой файл в Safari/Chrome с интернетом; если файл открыт из встроенного просмотра, загрузка может блокироваться.');console.error(e)}
+}
+start();
+})();
+</script></body></html>
